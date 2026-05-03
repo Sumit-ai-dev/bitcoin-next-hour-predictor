@@ -1,34 +1,47 @@
-# Bitcoin Next Hour Predictor — AlphaI × Polaris Challenge
+# BTC Next-Hour Range Forecast (AlphaI x Polaris)
 
-This repository contains a full solution for the AlphaI × Polaris Challenge to predict Bitcoin's price range for the next hour.
+This project predicts a **95% interval** for the next closed 1-hour BTCUSDT bar using a Student-t GBM simulation model.
 
-## Features
-- **Data Layer:** Fetches live 1-hour `BTCUSDT` klines directly from Binance Public API.
-- **Model Layer:** Uses a custom Geometric Brownian Motion (GBM) model calibrated with:
-  - **Volatility Clustering:** Uses short rolling standard deviation and mean-reverts to long-run volatility.
-  - **Fat Tails:** Fits a Student-t distribution to actual log returns for accurate extreme-move modeling.
-- **Backtest Engine:** 30-day "no peeking" backtest evaluating ~720 hourly predictions.
-- **Live Dashboard:** Streamlit application providing real-time pricing, 95% confidence bounds, and visual charting.
+## What Is Included
+- `backtest.py`: 30-day walk-forward backtest (~720 hourly predictions).
+- `app.py`: live Streamlit dashboard with current prediction + chart + metrics.
+- `model.py`: Student-t GBM interval forecaster.
+- `data_loader.py`: Binance public data loader with retries and timeouts.
+- `stability_check.py`: repeated backtest runs to show metric stability.
 
-## Backtest Performance
-Based on the latest run (`backtest_summary.json`):
-- **Coverage:** ~93% (Target: 95%)
-- **Average Range Width:** ~$1,054
-- **Mean Winkler Score:** ~1,701
+## No-Peeking Guarantee
+- For bar `i`, prediction uses only `df["close"].iloc[:i]`.
+- Actual for evaluation is `df["close"].iloc[i]`.
+- This walk-forward structure prevents future leakage by construction.
 
-## How to Run
+## Model Notes
+- Uses **recent rolling volatility** for current regime response.
+- Uses **longer rolling volatility** as mean-reversion anchor.
+- Uses **Student-t innovations** (fat tails) instead of Normal draws.
+- Monte Carlo simulation reads 2.5% and 97.5% quantiles as the 95% range.
 
-1. Install requirements:
+## Run Locally
 ```bash
-pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
+python3 backtest.py
+python3 -m streamlit run app.py
 ```
 
-2. Run the backtest (optional, to regenerate metrics):
+## Backtest Outputs
+- `backtest_results.jsonl`: one prediction per row.
+- `backtest_summary.json`: `coverage`, `avg_width`, `avg_winkler`.
+
+## Stability Check (recommended for submission)
+Run repeated backtests and report average metrics:
 ```bash
-python backtest.py
+python3 stability_check.py --runs 5 --n-sims 5000
 ```
 
-3. Start the dashboard:
-```bash
-streamlit run app.py
-```
+This writes `stability_report.json` with per-run and aggregate metrics.
+
+## Live Dashboard Features
+- Pulls latest closed BTCUSDT 1h bars from Binance public API.
+- Computes fresh next-hour 95% interval from last 500 bars.
+- Shows last 50 closes + forecast ribbon.
+- Persists each prediction in `live_predictions.jsonl`.
+- Auto-fills `actual_close`, `is_inside`, and `winkler_score` once target bar appears.

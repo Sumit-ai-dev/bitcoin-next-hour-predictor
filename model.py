@@ -24,7 +24,7 @@ def update_params(p, sigma2, bar_sigma2, t):
 # ─── Core GBM Simulator ───────────────────────────────────────────────────────
 
 def simulate_cyber_gbm(S0, mu, sigma2_now, bar_sigma2, params, nu,
-                       n_steps=1, dt=1, eps=1e-9):
+                       rng, n_steps=1, dt=1, eps=1e-9):
     """
     Simulate one path of the Cyber GBM model.
 
@@ -43,7 +43,7 @@ def simulate_cyber_gbm(S0, mu, sigma2_now, bar_sigma2, params, nu,
         sigma2 = float(np.clip(sigma2, eps, 0.5))
 
         # Student-t innovation (rescaled to unit variance)
-        Z = float(np.random.standard_t(nu) * np.sqrt((nu - 2.0) / nu))
+        Z = float(rng.standard_t(nu) * np.sqrt((nu - 2.0) / nu))
 
         S[t] = S[t - 1] * np.exp(
             (mu - 0.5 * sigma2) * dt + np.sqrt(sigma2 * dt) * Z
@@ -56,7 +56,8 @@ def simulate_cyber_gbm(S0, mu, sigma2_now, bar_sigma2, params, nu,
 # ─── Public API ───────────────────────────────────────────────────────────────
 
 def get_prediction_range(prices: pd.Series, n_sims: int = 5000, n_steps: int = 1,
-                         vol_window: int = 20, long_vol_window: int = 168):
+                         vol_window: int = 20, long_vol_window: int = 168,
+                         seed: int = None):
     """
     Compute the 95 % prediction interval for the *next* 1-hour bar.
 
@@ -106,11 +107,12 @@ def get_prediction_range(prices: pd.Series, n_sims: int = 5000, n_steps: int = 1
     S0 = float(prices.iloc[-1])
     base_params = {'alpha': 0.5, 'delta': 0.3, 'gamma': 0.15, 'kappa': 0.1, 'eta': 5e-4}
 
+    rng = np.random.default_rng(seed)
     final_prices = np.empty(n_sims)
     for i in range(n_sims):
         p = base_params.copy()
         path = simulate_cyber_gbm(
-            S0, mu, sigma2_now, bar_sigma2, p, nu, n_steps=n_steps
+            S0, mu, sigma2_now, bar_sigma2, p, nu, rng=rng, n_steps=n_steps
         )
         final_prices[i] = path[-1]
 
