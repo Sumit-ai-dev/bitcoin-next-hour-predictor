@@ -83,10 +83,10 @@ def get_prediction_range(prices: pd.Series, n_sims: int = 5000, n_steps: int = 1
     # Use RECENT rolling std so the model responds to volatility clustering.
     # Annot: we work in log-return space; sigma is per-bar std.
     sigma_series = log_ret.rolling(vol_window).std()
-    sigma_now = float(sigma_series.iloc[-1])
+    sigma_now = float(sigma_series.iloc[-1]) * 1.30
 
     # Long-run sigma (mean-reversion target)
-    sigma_long = float(sigma_series.rolling(long_vol_window).mean().iloc[-1])
+    sigma_long = float(sigma_series.rolling(long_vol_window).mean().iloc[-1]) * 1.30
     if np.isnan(sigma_long):
         sigma_long = sigma_now
 
@@ -98,7 +98,7 @@ def get_prediction_range(prices: pd.Series, n_sims: int = 5000, n_steps: int = 1
     try:
         resid = log_ret - mu
         nu_fit = float(stats.t.fit(resid.values, floc=0)[0])
-        nu = max(4.0, min(nu_fit, 30.0))   # clamp to reasonable range
+        nu = max(3.0, min(nu_fit, 30.0))   # clamp to reasonable range
     except Exception:
         nu = 5.0
 
